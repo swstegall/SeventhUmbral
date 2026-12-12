@@ -1,0 +1,12 @@
+--- a/src/win32/WebBrowser.cpp
++++ b/src/win32/WebBrowser.cpp
+@@ -80,7 +80,8 @@
+ {
+ 	CComPtr<IDispatch> documentDispatch;
+ 	HRESULT result = m_webBrowser->get_Document(&documentDispatch);
+-	if(FAILED(result)) return CComPtr<IHTMLDocument2>();
++	//A control that has not loaded a page yet succeeds without returning a document
++	if(FAILED(result) || documentDispatch.IsEmpty()) return CComPtr<IHTMLDocument2>();
+ 	CComPtr<IHTMLDocument2> document;
+ 	result = documentDispatch->QueryInterface(IID_IHTMLDocument2, reinterpret_cast<void**>(&document));
+ 	if(FAILED(result)) return CComPtr<IHTMLDocument2>();

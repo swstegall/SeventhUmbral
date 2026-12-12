@@ -6,6 +6,7 @@
 #include "win32/WebBrowser.h"
 #include <boost/filesystem.hpp>
 #include "ServerDefs.h"
+#include "LoginPanel.h"
 
 class CLauncherWindow : public Framework::Win32::CDialog
 {
@@ -18,6 +19,7 @@ protected:
 	long							OnNotify(WPARAM, NMHDR*) override;
 	long							OnTimer(WPARAM) override;
 	long							OnCtlColorStatic(HDC, HWND) override;
+	LRESULT							OnWndProc(UINT, WPARAM, LPARAM) override;
 
 private:
 	typedef std::map<unsigned int, std::string> ServerAddressComboItemKeyMap;
@@ -26,6 +28,8 @@ private:
 	static StringKeyValueMap		GetUrlParameters(const TCHAR*);
 
 	void							LoadLoginPage();
+	void							ShowLoginPanel(const std::string&, const std::string&);
+	CServerDefs::ServerMap::const_iterator	FindSelectedApiServer();
 	void							ResetLoginPage();
 	void							LoadNullLoginPage();
 	static std::tstring				GetNullLoginPage();
@@ -37,6 +41,7 @@ private:
 
 	void							ShowGameSettings();
 	void							LaunchGame(const char*);
+	bool							TryLaunchGame(const char*);
 
 	bool							m_pageLoaded;
 	UINT_PTR						m_pageLoadTimerId;
@@ -44,5 +49,6 @@ private:
 	Framework::Win32::CStatic		m_versionInfoLabel;
 	Framework::Win32::CWebBrowser	m_webBrowser;
 	CServerDefs						m_serverDefs;
+	CLoginPanel						m_loginPanel;
 	ServerAddressComboItemKeyMap	m_serverAddressComboItemKeys;
 };

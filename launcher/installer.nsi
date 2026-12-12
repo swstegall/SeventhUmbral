@@ -1,12 +1,29 @@
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
+!include "StrFunc.nsh"
+${StrStr}
 
 !searchparse /file ./AppDef.h '#define APP_VERSIONSTR _T("' APP_VERSION '")'
 
 ; The name of the installer
 Name "Seventh Umbral Launcher v${APP_VERSION}"
 
+; Both are set by tools/build-release.sh
+!ifndef STAGE_DIR
+  !error "STAGE_DIR (the directory holding the files to install) is not defined."
+!endif
+!ifndef OUT_DIR
+  !error "OUT_DIR (where the installer is written) is not defined."
+!endif
+
+; Windows XP and later
+Unicode true
+
+; The hosted server's API address: the first https ApiUrl in the shipped list
+!searchparse /file "${STAGE_DIR}/servers.xml" `ApiUrl="https://` HOSTED_API `"`
+
 ; The file to write
-OutFile "sumlauncher-${APP_VERSION}.exe"
+OutFile "${OUT_DIR}/sumlauncher-${APP_VERSION}.exe"
 
 ; The default installation directory
 InstallDir "$PROGRAMFILES\Seventh Umbral Launcher"
@@ -53,6 +70,49 @@ RequestExecutionLevel admin
 
 !define REG_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\SeventhUmbralLauncher"
 
+; A server list naming the hosted Bahamut server is kept, edits included.
+; Any other list is backed up and replaced, so upgraders receive the Bahamut entries.
+Function InstallServerList
+
+  IfFileExists "$INSTDIR\servers.xml" 0 install
+
+  FileOpen $0 "$INSTDIR\servers.xml" r
+  ${Do}
+    ClearErrors
+    FileRead $0 $1
+    ${If} ${Errors}
+      ${ExitDo}
+    ${EndIf}
+    ${StrStr} $2 $1 "https://${HOSTED_API}"
+    ${If} $2 != ""
+      FileClose $0
+      DetailPrint "Keeping the existing servers.xml."
+      Return
+    ${EndIf}
+  ${Loop}
+  FileClose $0
+
+  StrCpy $3 "$INSTDIR\servers.xml.bak"
+  StrCpy $4 1
+  ${While} ${FileExists} "$3"
+    IntOp $4 $4 + 1
+    StrCpy $3 "$INSTDIR\servers.xml.bak$4"
+  ${EndWhile}
+  ClearErrors
+  Rename "$INSTDIR\servers.xml" "$3"
+  ${If} ${Errors}
+    DetailPrint "Could not back up servers.xml, so it was left unchanged."
+    MessageBox MB_OK|MB_ICONEXCLAMATION "servers.xml could not be backed up and was not updated." /SD IDOK
+    Return
+  ${EndIf}
+  DetailPrint "The previous server list was saved as $3"
+  MessageBox MB_OK|MB_ICONINFORMATION "Your previous server list was saved as:$\r$\n$3$\r$\n$\r$\nCopy any servers you added back into servers.xml." /SD IDOK
+
+install:
+  File "${STAGE_DIR}/servers.xml"
+
+FunctionEnd
+
 ; The stuff to install
 Section "Seventh Umbral Launcher (required)"
 
@@ -62,10 +122,14 @@ Section "Seventh Umbral Launcher (required)"
   SetOutPath $INSTDIR
   
   ; Put file there
-  File "..\build_win32\Win32\Release\Launcher.exe"
-  File "..\build_win32\Win32\Release\TDEmu.dll"
-  File "changelog.html"
-  File "servers.xml"
+  File "${STAGE_DIR}/Launcher.exe"
+  File "${STAGE_DIR}/changelog.html"
+  File "${STAGE_DIR}/License.txt"
+  File /r "${STAGE_DIR}/licenses"
+  Call InstallServerList
+
+  ; Installed by launchers before 1.04
+  Delete "$INSTDIR\TDEmu.dll"
   
   ; Write the installation path into the registry
   WriteRegStr HKLM SOFTWARE\NSIS_SeventhUmbralLauncher "Install_Dir" "$INSTDIR"
@@ -79,44 +143,6 @@ Section "Seventh Umbral Launcher (required)"
   WriteRegStr HKLM "${REG_UNINSTALL}" "DisplayVersion" "${APP_VERSION}"
   WriteUninstaller "uninstall.exe"
   
-SectionEnd
-
-!define REDIST_NAME "Visual C++ 2013 Redistributable"
-!define REDIST_SETUP_FILENAME "vcredist_x86.exe"
-
-Section "${REDIST_NAME}" SEC_CRT2013
-
-  SectionIn RO
-
-  ClearErrors
-  ReadRegDword $R0 HKLM "SOFTWARE\Microsoft\VisualStudio\12.0\VC\Runtimes\x86" "Installed"
-  IfErrors 0 +2
-  DetailPrint "${REDIST_NAME} registry key was not found; assumed to be uninstalled."
-  StrCmp $R0 "1" 0 +3
-    DetailPrint "${REDIST_NAME} is already installed; skipping!"
-    Goto done
-
-  SetOutPath "$TEMP"
-
-  DetailPrint "Downloading ${REDIST_NAME} Setup..."
-  NSISdl::download /TIMEOUT=15000 "http://download.microsoft.com/download/2/E/6/2E61CFA4-993B-4DD4-91DA-3737CD5CD6E3/vcredist_x86.exe" "${REDIST_SETUP_FILENAME}"
-
-  Pop $R0 ;Get the return value
-  StrCmp $R0 "success" OnSuccess
-
-  Pop $R0 ;Get the return value
-  StrCmp $R0 "success" +2
-    MessageBox MB_OK "Could not download ${REDIST_NAME} Setup."
-    Goto done
-
-OnSuccess:
-  DetailPrint "Running ${REDIST_NAME} Setup..."
-  ExecWait '"$TEMP\${REDIST_SETUP_FILENAME}" /q /norestart'
-  DetailPrint "Finished ${REDIST_NAME} Setup"
-  
-  Delete "$TEMP\${REDIST_SETUP_FILENAME}"
-
-done:
 SectionEnd
 
 ; Optional section (can be disabled by the user)
@@ -142,11 +168,13 @@ Section "Uninstall"
   DeleteRegKey HKLM "${REG_UNINSTALL}"
   DeleteRegKey HKLM SOFTWARE\NSIS_SeventhUmbralLauncher
 
-  ; Remove files and uninstaller
+  ; Remove files and uninstaller. Server list backups and cacert.pem are the user's.
   Delete $INSTDIR\Launcher.exe
-  Delete $INSTDIR\TDEmu.dll
   Delete $INSTDIR\servers.xml
   Delete $INSTDIR\changelog.html
+  Delete $INSTDIR\License.txt
+  Delete "$INSTDIR\licenses\*.txt"
+  RMDir "$INSTDIR\licenses"
   Delete $INSTDIR\uninstall.exe
 
   ; Remove shortcuts, if any

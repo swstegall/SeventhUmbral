@@ -1,4 +1,4 @@
-#include <Windows.h>
+#include <windows.h>
 #include <algorithm>
 #include <tchar.h>
 #include "Launcher.h"

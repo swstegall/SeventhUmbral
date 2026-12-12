@@ -1,0 +1,447 @@
+# Imports reviewed as present on Windows XP SP3 x86, read by check_xp_compat.py.
+#
+# Before adding a symbol, confirm it in its documentation ("Minimum supported
+# client" XP or earlier) or, for msvcrt.dll, that XP's copy exports it. A
+# second reference is ReactOS's .spec files, which tag later exports with
+# -version=0x600+. Note anything that is not obviously old.
+#
+# List an import table with: python3 tools/check_xp_compat.py --list file.exe
+
+# Registry, CryptoAPI and token functions from NT 3.x / 4.0.
+[advapi32.dll]
+AdjustTokenPrivileges  # installer stub only
+CryptAcquireContextA
+CryptAcquireContextW
+CryptGenRandom
+CryptReleaseContext
+LookupPrivilegeValueW  # installer stub only
+OpenProcessToken  # installer stub only
+RegCloseKey
+RegCreateKeyExW
+RegDeleteKeyW  # installer stub only
+RegDeleteValueW  # installer stub only
+RegEnumKeyW  # installer stub only
+RegEnumValueW  # installer stub only
+RegOpenKeyExW
+RegQueryValueExW
+RegSetValueExW
+
+# Common controls, shipped with every XP.
+[comctl32.dll]
+ImageList_AddMasked  # installer stub only
+ImageList_Create  # installer stub only
+ImageList_Destroy  # installer stub only
+InitCommonControls  # installer stub only
+InitCommonControlsEx  # comctl32 4.70 (IE 3)
+
+# Base GDI.
+[gdi32.dll]
+CreateBrushIndirect  # installer stub only
+CreateFontIndirectW
+DeleteObject
+GetDeviceCaps
+SelectObject  # installer stub only
+SetBkColor  # installer stub only
+SetBkMode
+SetTextColor
+
+# Base Win32. Everything here is NT 3.x to Windows 2000 unless noted.
+[kernel32.dll]
+AddVectoredExceptionHandler  # new in XP; winpthreads
+AreFileApisANSI  # 2000; boost.filesystem
+CloseHandle
+CompareFileTime  # installer stub only
+CopyFileW
+CreateDirectoryExW
+CreateDirectoryW
+CreateEventA
+CreateFileW
+CreateProcessA
+CreateProcessW  # installer stub only
+CreateSemaphoreA
+CreateThread  # installer stub only
+DeleteCriticalSection
+DeleteFileW
+DeviceIoControl
+DuplicateHandle
+EnterCriticalSection
+ExitProcess
+ExpandEnvironmentStringsW  # installer stub only
+FileTimeToSystemTime
+FindClose
+FindFirstFileW
+FindNextFileW
+FindResourceW
+FormatMessageA
+FormatMessageW
+FreeLibrary
+GetCommandLineW  # installer stub only
+GetCurrentDirectoryW
+GetCurrentProcess
+GetCurrentProcessId
+GetCurrentThread
+GetCurrentThreadId
+GetDiskFreeSpaceExW  # NT 4.0; boost.filesystem
+GetDiskFreeSpaceW  # installer stub only
+GetEnvironmentVariableW
+GetExitCodeProcess  # installer stub only
+GetFileAttributesExW  # NT 4.0
+GetFileAttributesW
+GetFileInformationByHandle
+GetFileSize  # installer stub only
+GetFileTime
+GetFullPathNameW
+GetHandleInformation
+GetLastError
+GetModuleFileNameW
+GetModuleHandleA
+GetModuleHandleW
+GetPrivateProfileStringW  # installer stub only
+GetProcAddress
+GetProcessAffinityMask
+GetProcessTimes  # NT 3.5; winpthreads clock.c
+GetShortPathNameW  # installer stub only
+GetStartupInfoW
+GetSystemDirectoryW  # installer stub only
+GetSystemTimeAdjustment  # NT 3.5; winpthreads clock.c
+GetSystemTimeAsFileTime
+GetTempFileNameW  # installer stub only
+GetTempPathW  # installer stub only
+GetThreadContext
+GetThreadPriority
+GetThreadTimes  # NT 3.5; winpthreads clock.c
+GetTickCount
+GetVersionExW
+GetWindowsDirectoryW
+GlobalAlloc  # installer stub only
+GlobalFree  # installer stub only
+GlobalLock  # installer stub only
+GlobalUnlock  # installer stub only
+InitializeCriticalSection
+IsDBCSLeadByteEx  # NT 4.0; mingw mbrtowc
+IsDebuggerPresent  # NT 4.0; winpthreads thread names
+LeaveCriticalSection
+LoadLibraryA
+LoadLibraryExW  # installer stub only
+LoadLibraryW
+LoadResource
+LocalFree
+LockResource
+MoveFileExW  # NT only, which XP is
+MoveFileW  # installer stub only
+MulDiv
+MultiByteToWideChar
+OpenProcess
+OutputDebugStringA
+QueryPerformanceCounter
+QueryPerformanceFrequency
+RaiseException
+ReadFile
+ReadProcessMemory
+ReleaseSemaphore
+RemoveDirectoryW
+RemoveVectoredExceptionHandler  # new in XP; winpthreads
+ResetEvent
+ResumeThread
+SearchPathW  # installer stub only
+SetCurrentDirectoryW
+SetEndOfFile
+SetEnvironmentVariableW  # installer stub only
+SetErrorMode  # installer stub only
+SetEvent
+SetFileAttributesW
+SetFilePointer  # installer stub only
+SetFilePointerEx  # 2000
+SetFileTime
+SetLastError
+SetProcessAffinityMask
+SetSystemTime  # winpthreads clock_settime, never called
+SetThreadContext
+SetThreadPriority
+SetUnhandledExceptionFilter
+SizeofResource
+Sleep
+SuspendThread
+TerminateProcess
+TlsAlloc
+TlsGetValue
+TlsSetValue
+TryEnterCriticalSection  # NT 4.0; winpthreads
+VirtualProtect
+VirtualProtectEx
+VirtualQuery
+WaitForMultipleObjects
+WaitForSingleObject
+WideCharToMultiByte
+WriteFile  # installer stub only
+WritePrivateProfileStringW  # installer stub only
+WriteProcessMemory
+lstrcatW  # installer stub only
+lstrcmpW  # installer stub only
+lstrcmpiA  # installer stub only
+lstrcmpiW  # installer stub only
+lstrcpyA  # installer stub only
+lstrcpynW  # installer stub only
+lstrlenA  # installer stub only
+lstrlenW  # installer stub only
+
+# The XP system C runtime (7.0). Plain names are ISO C90. It exports none of the
+# secure (*_s) functions, which is why the checker refuses those outright.
+[msvcrt.dll]
+__mb_cur_max  # data export behind MB_CUR_MAX
+__p__commode  # CRT startup
+__p__fmode  # CRT startup
+__p__wcmdln  # CRT startup, wide entry point
+__set_app_type  # CRT startup
+__setusermatherr  # CRT startup
+__wgetmainargs  # CRT startup, wide entry point
+__winitenv  # CRT startup data export
+_amsg_exit  # CRT startup
+_beginthread
+_beginthreadex  # winpthreads thread creation
+_cexit
+_close
+_endthreadex  # winpthreads thread exit
+_errno
+_filelengthi64  # present since NT 4.0 era msvcrt; mingw fseeki64 emulation
+_fileno
+_initterm  # CRT startup
+_iob  # stdin/stdout/stderr data export
+_lock  # CRT internal lock used by mingw atexit
+_onexit  # atexit support
+_read
+_setjmp3  # x86 setjmp
+_strdup
+_stricmp
+_ultoa
+_unlock  # CRT internal lock used by mingw atexit
+_vsnwprintf  # pre-secure CRT formatting
+_wcsicmp
+_wfopen
+abort
+atof
+atoi
+calloc
+exit
+fclose
+feof
+ferror
+fflush
+fgetpos  # mingw ftelli64 emulation
+fgets
+fopen
+fprintf
+fputc
+fputs
+fputwc
+fread
+free
+fseek
+fsetpos  # mingw fseeki64 emulation
+ftell
+fwprintf
+fwrite
+gmtime  # 32-bit time_t variant
+iswctype
+localeconv
+longjmp
+malloc
+mbstowcs
+memchr
+memcmp
+memcpy
+memmove
+memset
+printf
+rand
+realloc
+setlocale
+signal
+sprintf
+strchr
+strcmp
+strcoll
+strerror
+strftime
+strlen
+strncmp
+strncpy
+strstr
+strtol
+strxfrm
+time  # 32-bit time_t variant
+towlower
+towupper
+vfprintf
+wcschr
+wcscmp
+wcscoll
+wcsftime
+wcslen
+wcsxfrm
+wctomb
+
+# COM and OLE embedding.
+[ole32.dll]
+CoCreateInstance  # installer stub only
+CoInitialize
+CoTaskMemFree
+IIDFromString  # installer stub only
+OleCreate
+OleInitialize  # installer stub only
+OleSetContainedObject
+OleUninitialize  # installer stub only
+StgCreateDocfile
+
+# BSTR and SAFEARRAY helpers.
+[oleaut32.dll]
+SafeArrayCreate
+SafeArrayDestroy
+SafeArrayLock
+SafeArrayUnlock
+SysAllocString
+SysFreeString
+
+# Shell functions.
+[shell32.dll]
+SHBrowseForFolderW
+SHFileOperationW  # installer stub only
+SHGetFileInfoW  # installer stub only
+SHGetFolderPathW
+SHGetPathFromIDListW
+SHGetSpecialFolderLocation  # installer stub only
+ShellExecuteExW
+
+# Base USER. Everything here predates XP.
+[user32.dll]
+AdjustWindowRect
+AppendMenuW  # installer stub only
+BeginPaint  # installer stub only
+CallNextHookEx
+CallWindowProcW
+CharNextA  # installer stub only
+CharNextW  # installer stub only
+CharPrevW  # installer stub only
+CheckDlgButton  # installer stub only
+ClientToScreen
+CloseClipboard  # installer stub only
+CopyRect
+CreateDialogIndirectParamW
+CreateDialogParamW  # installer stub only
+CreatePopupMenu  # installer stub only
+CreateWindowExW
+DefWindowProcW
+DestroyWindow
+DialogBoxParamW  # installer stub only
+DispatchMessageW
+DrawTextW  # installer stub only
+EmptyClipboard  # installer stub only
+EnableMenuItem  # installer stub only
+EnableWindow
+EndDialog  # installer stub only
+EndPaint  # installer stub only
+ExitWindowsEx  # installer stub only
+FillRect  # installer stub only
+FindWindowExW  # installer stub only
+GetClassInfoW
+GetClassNameW
+GetClientRect
+GetDC
+GetDlgItem
+GetDlgItemTextW  # installer stub only
+GetFocus
+GetMessagePos  # installer stub only
+GetMessageW
+GetParent
+GetPropW
+GetScrollInfo
+GetSysColor  # installer stub only
+GetSysColorBrush
+GetSystemMenu  # installer stub only
+GetSystemMetrics
+GetWindowLongW
+GetWindowRect
+GetWindowTextLengthW
+GetWindowTextW
+InflateRect
+InvalidateRect  # installer stub only
+IsDialogMessageW
+IsWindow
+IsWindowEnabled  # installer stub only
+IsWindowVisible  # installer stub only
+KillTimer
+LoadCursorW
+LoadImageW
+MessageBoxIndirectW  # installer stub only
+MessageBoxW
+OpenClipboard  # installer stub only
+PeekMessageW  # installer stub only
+PostMessageW
+PostQuitMessage  # installer stub only
+PtInRect
+RedrawWindow
+RegisterClassExW
+RegisterClassW  # installer stub only
+ReleaseDC  # installer stub only
+ScreenToClient
+SendDlgItemMessageW
+SendMessageA
+SendMessageTimeoutW  # installer stub only
+SendMessageW
+SetClassLongW  # installer stub only
+SetClipboardData  # installer stub only
+SetCursor  # installer stub only
+SetDlgItemTextW  # installer stub only
+SetFocus
+SetForegroundWindow
+SetMenu
+SetPropW
+SetRect
+SetScrollInfo
+SetTimer
+SetWindowLongW
+SetWindowPos
+SetWindowTextA
+SetWindowTextW
+SetWindowsHookExW
+ShowWindow
+SystemParametersInfoW
+TrackPopupMenu  # installer stub only
+TranslateMessage
+UnhookWindowsHookEx
+UpdateWindow
+wsprintfA  # installer stub only
+wsprintfW  # installer stub only
+
+# WinINet, shipped with Internet Explorer 6 on XP.
+[wininet.dll]
+InternetCloseHandle
+InternetCrackUrlW
+InternetOpenUrlW
+InternetOpenW
+InternetReadFile
+
+# Winsock 2.
+[ws2_32.dll]
+WSACleanup
+WSAGetLastError
+WSAStartup
+__WSAFDIsSet  # behind the FD_ISSET macro
+accept
+bind
+closesocket
+connect
+freeaddrinfo  # new in XP (not in Windows 2000)
+getaddrinfo  # new in XP (not in Windows 2000)
+gethostbyname
+getsockname
+getsockopt
+ioctlsocket
+listen
+recv
+recvfrom
+select
+send
+setsockopt
+shutdown
+socket

@@ -1,0 +1,2 @@
+# Patch hunks carry the upstream line endings.
+*.patch -text

@@ -1,7 +1,7 @@
-#include <WinSock2.h>
-#include <Windows.h>
-#include <Shlobj.h>
-#include <WinInet.h>
+#include <winsock2.h>
+#include <windows.h>
+#include <shlobj.h>
+#include <wininet.h>
 #include "LauncherWindow.h"
 #include "GameSettingsWindow.h"
 #include "Launcher.h"
@@ -16,6 +16,7 @@
 #include "Utils.h"
 
 #define PAGE_LOAD_TIMER_ID					0xBEEF
+#define WM_LAUNCHER_SHOWN					(WM_APP + 2)
 
 CLauncherWindow::CLauncherWindow()
 : Framework::Win32::CDialog(MAKEINTRESOURCE(IDD_LAUNCHERWINDOW))
@@ -42,7 +43,12 @@ CLauncherWindow::CLauncherWindow()
 
 	try
 	{
-		m_serverDefs.Read(Framework::CStdStream("servers.xml", "rb"));
+		//Next to the launcher, the current directory is not kept when it restarts itself elevated
+		wchar_t modulePath[MAX_PATH] = {};
+		GetModuleFileNameW(NULL, modulePath, MAX_PATH - 1);
+		auto serverDefsPath = boost::filesystem::path(modulePath).parent_path() / L"servers.xml";
+		Framework::CStdStream serverDefsStream(serverDefsPath.c_str(), L"rb");
+		m_serverDefs.Read(serverDefsStream);
 	}
 	catch(...)
 	{
@@ -57,15 +63,21 @@ CLauncherWindow::CLauncherWindow()
 		ScreenToClient(m_hWnd, reinterpret_cast<LPPOINT>(&placeHolderRect) + 1);
 
 		m_webBrowser = Framework::Win32::CWebBrowser(m_hWnd, placeHolderRect);
+		//Gives the control a document for LoadNullLoginPage to write to
+		m_webBrowser.Navigate(_T("about:blank"));
 	}
 
 	m_serverAddressComboBox = Framework::Win32::CComboBox(GetItem(IDC_SERVERADDRESS_COMBOBOX));
 	m_versionInfoLabel = Framework::Win32::CStatic(GetItem(IDC_VERSIONINFO_LABEL));
+	m_loginPanel.Initialize(m_hWnd);
 
 	FillServerAddressComboBox();
 	LoadServerAddressComboBoxSetting();
 	SetVersionInfo();
 	LoadLoginPage();
+
+	//Focus can only be placed once DoModal has shown the window
+	PostMessage(m_hWnd, WM_LAUNCHER_SHOWN, 0, 0);
 }
 
 CLauncherWindow::~CLauncherWindow()
@@ -83,6 +95,10 @@ long CLauncherWindow::OnCommand(unsigned short cmdId, unsigned short cmdType, HW
 	case IDC_GAMESETTINGS_BUTTON:
 		ShowGameSettings();
 		break;
+	case IDC_LOGIN_BUTTON:
+	case IDC_CREATEACCOUNT_BUTTON:
+		m_loginPanel.OnCommand(cmdId);
+		break;
 	}
 	if(CWindow::IsCommandSource(&m_serverAddressComboBox, hwndFrom))
 	{
@@ -98,6 +114,13 @@ long CLauncherWindow::OnCommand(unsigned short cmdId, unsigned short cmdType, HW
 			break;
 		case CBN_SELCHANGE:
 			LoadLoginPage();
+			break;
+		case CBN_CLOSEUP:
+			//Dismissing the list can restore a selection that arrowing through it had left
+			if(m_loginPanel.IsShown() || (FindSelectedApiServer() != std::end(m_serverDefs.GetServers())))
+			{
+				LoadLoginPage();
+			}
 			break;
 		}
 	}
@@ -138,10 +161,36 @@ long CLauncherWindow::OnCtlColorStatic(HDC dc, HWND wnd)
 		SetBkMode(dc, TRANSPARENT);
 		return reinterpret_cast<long>(result);
 	}
+	else if(m_loginPanel.IsErrorStatus(wnd))
+	{
+		SetTextColor(dc, RGB(0xA0, 0x00, 0x00));
+		SetBkMode(dc, TRANSPARENT);
+		return reinterpret_cast<long>(GetSysColorBrush(COLOR_BTNFACE));
+	}
 	else
 	{
 		return 0;
 	}
+}
+
+LRESULT CLauncherWindow::OnWndProc(UINT msg, WPARAM wparam, LPARAM lparam)
+{
+	switch(msg)
+	{
+	case WM_LAUNCHER_SHOWN:
+		m_loginPanel.SetInitialFocus();
+		break;
+	case WM_LOGINPANEL_COMPLETE:
+		{
+			std::string sessionId;
+			if(m_loginPanel.OnRequestComplete(sessionId) && !TryLaunchGame(sessionId.c_str()))
+			{
+				m_loginPanel.OnLaunchFailed();
+			}
+		}
+		break;
+	}
+	return TRUE;
 }
 
 void CLauncherWindow::FillServerAddressComboBox()
@@ -188,6 +237,18 @@ void CLauncherWindow::LoadServerAddressComboBoxSetting()
 
 	//Otherwise, just use the server address setting
 	const auto& selectedServerAddress = std::string(CAppConfig::GetInstance().GetPreferenceString(PREF_LAUNCHER_SERVER_ADDRESS));
+	if(selectedServerAddress.empty())
+	{
+		//Nothing saved yet, pick the default server
+		for(const auto& item : m_serverAddressComboItemKeys)
+		{
+			if(m_serverDefs.GetServers().at(item.second).isDefault)
+			{
+				m_serverAddressComboBox.SetSelection(m_serverAddressComboBox.FindItemData(item.first));
+				return;
+			}
+		}
+	}
 	m_serverAddressComboBox.SetText(string_cast<std::tstring>(selectedServerAddress).c_str());
 }
 
@@ -210,7 +271,13 @@ void CLauncherWindow::LaunchGame(const char* sessionId)
 
 	auto serverAddress = string_cast<std::string>(m_serverAddressComboBox.GetText());
 	int serverAddressSelection = m_serverAddressComboBox.GetSelection();
-	if(serverAddressSelection != -1)
+	if(m_loginPanel.IsShown())
+	{
+		//The session belongs to the panel's server, even if an open list is highlighting another
+		savedServerName = m_loginPanel.GetServerName();
+		serverAddress = m_serverDefs.GetServers().at(savedServerName).address;
+	}
+	else if(serverAddressSelection != -1)
 	{
 		uint32 itemKey = m_serverAddressComboBox.GetItemData(serverAddressSelection);
 		if(m_serverAddressComboItemKeys.find(itemKey) != std::end(m_serverAddressComboItemKeys))
@@ -235,22 +302,19 @@ void CLauncherWindow::LaunchGame(const char* sessionId)
 		throw std::runtime_error("No server address specified.");
 	}
 
-	std::string serverIpAddress = serverAddress;
+	//The game's lobby host slot is 20 bytes, so it is given an IPv4 address rather than a name
 	hostent* hostAddress = gethostbyname(serverAddress.c_str());
-	if(hostAddress)
+	if((hostAddress == nullptr) || (hostAddress->h_addrtype != AF_INET) || (hostAddress->h_addr_list[0] == nullptr))
 	{
-		char** addrList = hostAddress->h_addr_list;
-		if(*addrList != NULL)
-		{
-			char* addr = (*addrList);
-			serverIpAddress = string_format("%u.%u.%u.%u", 
-				static_cast<uint8>(addr[0]), 
-				static_cast<uint8>(addr[1]), 
-				static_cast<uint8>(addr[2]),
-				static_cast<uint8>(addr[3])
-				);
-		}
+		throw std::runtime_error("Could not resolve the server address '" + serverAddress + "'.");
 	}
+	const char* addr = hostAddress->h_addr_list[0];
+	std::string serverIpAddress = string_format("%u.%u.%u.%u", 
+		static_cast<uint8>(addr[0]), 
+		static_cast<uint8>(addr[1]), 
+		static_cast<uint8>(addr[2]),
+		static_cast<uint8>(addr[3])
+		);
 
 	auto gameLocation = Framework::Utf8::ConvertFrom(CAppConfig::GetInstance().GetPreferenceString(PREF_LAUNCHER_GAME_LOCATION));
 	if(gameLocation.empty())
@@ -273,8 +337,61 @@ void CLauncherWindow::LaunchGame(const char* sessionId)
 	Destroy();
 }
 
+bool CLauncherWindow::TryLaunchGame(const char* sessionId)
+{
+	try
+	{
+		LaunchGame(sessionId);
+		return true;
+	}
+	catch(const std::exception& except)
+	{
+		auto message = _T("Failed to launch game: ") + string_cast<std::tstring>(except.what());
+		MessageBox(m_hWnd, message.c_str(), APP_NAME, MB_ICONERROR);
+		return false;
+	}
+}
+
+//The selected server if it has an auth API, the end of the server list otherwise
+CServerDefs::ServerMap::const_iterator CLauncherWindow::FindSelectedApiServer()
+{
+	const auto& servers = m_serverDefs.GetServers();
+	int serverAddressSelection = m_serverAddressComboBox.GetSelection();
+	if(serverAddressSelection == -1) return std::end(servers);
+
+	auto keyIterator = m_serverAddressComboItemKeys.find(m_serverAddressComboBox.GetItemData(serverAddressSelection));
+	if(keyIterator == std::end(m_serverAddressComboItemKeys)) return std::end(servers);
+
+	auto serverIterator = servers.find(keyIterator->second);
+	if((serverIterator == std::end(servers)) || serverIterator->second.apiUrl.empty()) return std::end(servers);
+
+	return serverIterator;
+}
+
+void CLauncherWindow::ShowLoginPanel(const std::string& serverName, const std::string& apiUrl)
+{
+	if(!m_loginPanel.IsShown())
+	{
+		//Unload any login page
+		m_webBrowser.Stop();
+		m_webBrowser.Show(SW_HIDE);
+		m_webBrowser.Navigate(_T("about:blank"));
+		m_pageLoaded = false;
+	}
+	m_loginPanel.Show(serverName, apiUrl);
+}
+
 void CLauncherWindow::LoadLoginPage()
 {
+	auto apiServer = FindSelectedApiServer();
+	if(apiServer != std::end(m_serverDefs.GetServers()))
+	{
+		ShowLoginPanel(apiServer->first, apiServer->second.apiUrl);
+		return;
+	}
+
+	m_loginPanel.Hide();
+	m_webBrowser.Show(SW_SHOW);
 	m_webBrowser.Stop();
 	m_pageLoaded = true;
 
@@ -356,6 +473,11 @@ void CLauncherWindow::LoadNullLoginPage()
 
 void CLauncherWindow::ResetLoginPage()
 {
+	if(m_loginPanel.IsShown())
+	{
+		m_loginPanel.Hide();
+		m_webBrowser.Show(SW_SHOW);
+	}
 	if(m_pageLoaded)
 	{
 		m_webBrowser.Stop();
@@ -379,6 +501,9 @@ std::tstring CLauncherWindow::GetNullLoginPage()
 
 void CLauncherWindow::BeforeNavigate(Framework::Win32::CWebBrowser::BEFORENAVIGATE_INFO* beforeNavigateInfo)
 {
+	//A page left behind in the hidden browser must not start the game
+	if(m_loginPanel.IsShown()) return;
+
 	const auto& navigateUrl = beforeNavigateInfo->navigateUrl;
 	
 	const int partSize = 256;
@@ -408,14 +533,8 @@ void CLauncherWindow::BeforeNavigate(Framework::Win32::CWebBrowser::BEFORENAVIGA
 	if(sessionIdIterator != std::end(parameters))
 	{
 		auto sessionId = string_cast<std::string>(sessionIdIterator->second);
-		try
+		if(!TryLaunchGame(sessionId.c_str()))
 		{
-			LaunchGame(sessionId.c_str());
-		}
-		catch(const std::exception& except)
-		{
-			auto message = _T("Failed to launch game: ") + string_cast<std::tstring>(except.what());
-			MessageBox(m_hWnd, message.c_str(), APP_NAME, MB_ICONERROR);
 			LoadLoginPage();
 			beforeNavigateInfo->cancel = true;
 			return;

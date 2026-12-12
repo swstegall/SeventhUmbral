@@ -1,3 +1,5 @@
 <Servers>
+	<Server Name="Bahamut" Address="bahamut.stegall.me" ApiUrl="https://bahamut.stegall.me:443/api/v1" Default="true" />
+	<Server Name="Bahamut Local" Address="127.0.0.1" ApiUrl="http://127.0.0.1:8080/api/v1" />
 	<Server Name="Van Darnus Server" Address="vandarnus.seventhumbral.org" LoginUrl="https://vandarnus.seventhumbral.org/login.php" />
 </Servers>
