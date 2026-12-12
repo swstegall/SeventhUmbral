@@ -6,9 +6,9 @@
 #include <vector>
 #include <map>
 
-#include <WinSock2.h>
-#include <Windows.h>
-#include <ShlObj.h>
+#include <winsock2.h>
+#include <windows.h>
+#include <shlobj.h>
 
 #include <boost/filesystem.hpp>
 

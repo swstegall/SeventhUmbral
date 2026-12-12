@@ -10,6 +10,8 @@ public:
 	{
 		std::string		address;
 		std::string		loginUrl;
+		std::string		apiUrl;
+		bool			isDefault = false;
 	};
 	typedef std::map<std::string, SERVER> ServerMap;
 

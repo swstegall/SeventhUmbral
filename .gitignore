@@ -6,3 +6,6 @@ Release
 *.opensdf
 *.sdf
 *.suo
+__pycache__/
+/build/
+/dist/

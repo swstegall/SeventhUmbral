@@ -1,0 +1,11 @@
+--- a/include/string_format.h
++++ b/include/string_format.h
+@@ -35,7 +35,7 @@
+ 	while(1)
+ 	{
+ 		result.resize(size);
+-		int n = vswprintf(const_cast<wchar_t*>(result.c_str()), size, format, ap);
++		int n = _vsnwprintf(const_cast<wchar_t*>(result.c_str()), size, format, ap);
+ 		if((n > -1) && (n < size))
+ 		{
+ 			result.resize(n);

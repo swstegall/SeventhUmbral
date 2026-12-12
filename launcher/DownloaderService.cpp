@@ -1,4 +1,4 @@
-#include <WinInet.h>
+#include <wininet.h>
 #include <zlib.h>
 #include "Utils.h"
 #include "DownloaderService.h"

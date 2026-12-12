@@ -1,0 +1,12 @@
+# A CRLF checkout would break these inside the build and test containers.
+*.sh text eol=lf
+
+# Stored with CRLF like the older sources, whatever core.autocrlf says.
+README.md -text
+launcher/LoginPanel.cpp -text
+launcher/LoginPanel.h -text
+launcher/api/* -text
+tests/api_tests.cpp -text
+# Were UTF-16 upstream, which hides their CRLF endings from git.
+launcher/Res.rc -text
+launcher/resource.h -text
